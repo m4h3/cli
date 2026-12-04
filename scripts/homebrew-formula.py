@@ -69,10 +69,14 @@ def main() -> None:
 
   def install
     bin.install "proofline"
+    generate_completions_from_executable(bin/"proofline", "completions")
   end
 
   test do
     assert_match version.to_s, shell_output("#{{bin}}/proofline --version")
+    assert_operator (bash_completion/"proofline").size, :>, 0
+    assert_operator (zsh_completion/"_proofline").size, :>, 0
+    assert_operator (fish_completion/"proofline.fish").size, :>, 0
   end
 end''')
 
