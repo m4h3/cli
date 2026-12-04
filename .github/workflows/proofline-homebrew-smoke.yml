@@ -1,0 +1,43 @@
+name: Test Proofline Homebrew packaging
+
+on:
+  push:
+    branches: [proofline-homebrew-test]
+
+permissions:
+  contents: read
+
+jobs:
+  homebrew:
+    strategy:
+      fail-fast: false
+      matrix:
+        os: [macos-15, macos-15-intel]
+    runs-on: ${{ matrix.os }}
+    timeout-minutes: 15
+    env:
+      PROOFLINE_VERSION: "0.14.0"
+      PROOFLINE_NO_UPDATE_CHECK: "1"
+      HOMEBREW_NO_AUTO_UPDATE: "1"
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - name: Generate the formula in a local tap
+        shell: bash
+        run: |
+          manifest="$RUNNER_TEMP/proofline-SHA256SUMS"
+          curl --proto "=https" --tlsv1.2 --fail --silent --show-error --location \
+            "https://proofline.sh/cli/download/$PROOFLINE_VERSION/SHA256SUMS" -o "$manifest"
+          brew tap-new local/proofline
+          tap_dir="$(brew --repository local/proofline)"
+          mkdir -p "$tap_dir/Formula"
+          python3 scripts/homebrew-formula.py "$PROOFLINE_VERSION" "$manifest" \
+            > "$tap_dir/Formula/proofline.rb"
+      - name: Install and test the formula
+        shell: bash
+        run: |
+          brew install local/proofline/proofline
+          brew test local/proofline/proofline
+          binary="$(brew --prefix local/proofline/proofline)/bin/proofline"
+          [[ "$("$binary" --version)" == "proofline $PROOFLINE_VERSION" ]]
